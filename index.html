@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>영단어 게임</title>
+    <style>
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            min-height: -webkit-fill-available;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+        }
+
+        .screen {
+            display: none;
+            width: 100%;
+            max-width: 420px;
+            padding: 20px 16px;
+            flex-direction: column;
+            align-items: center;
+        }
+        .screen.active { display: flex; }
+
+        .card {
+            background: white;
+            border-radius: 22px;
+            padding: 28px 22px;
+            width: 100%;
+            box-shadow: 0 12px 48px rgba(0,0,0,0.22);
+        }
+
+        h1 {
+            color: white;
+            font-size: 2rem;
+            font-weight: 800;
+            margin: 0 0 6px;
+            text-align: center;
+        }
+        .subtitle {
+            color: rgba(255,255,255,0.8);
+            font-size: 0.95rem;
+            text-align: center;
+            margin-bottom: 22px;
+        }
+
+        .btn {
+            display: block;
+            width: 100%;
+            padding: 16px;
+            border: none;
+            border-radius: 14px;
+            font-size: 1.05rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.12s, opacity 0.12s;
+            margin-bottom: 10px;
+            letter-spacing: -0.2px;
+        }
+        .btn:last-child { margin-bottom: 0; }
+        .btn:active { transform: scale(0.96); opacity: 0.85; }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+        .btn-option {
+            background: #f2f2f7;
+            color: #1c1c1e;
+            text-align: left;
+            padding: 15px 18px;
+            font-size: 1rem;
+            font-weight: 500;
+            border: 2px solid transparent;
+        }
+        .btn-option.correct { background: #d1f5d8; color: #1a5c2a; border-color: #34c759; }
+        .btn-option.wrong   { background: #fde8e8; color: #7b1e1e; border-color: #ff3b30; }
+        .btn-option.reveal  { background: #d1f5d8; color: #1a5c2a; border-color: #34c759; }
+
+        /* Progress */
+        .progress-wrap { width: 100%; margin-bottom: 14px; }
+        .progress-meta { display: flex; justify-content: space-between; color: white; font-size: 0.88rem; margin-bottom: 6px; font-weight: 600; }
+        .progress-bg { background: rgba(255,255,255,0.28); border-radius: 10px; height: 8px; }
+        .progress-fill { background: white; border-radius: 10px; height: 8px; transition: width 0.35s ease; }
+
+        /* Streak dots */
+        .streak { display: flex; gap: 7px; margin-bottom: 14px; flex-wrap: wrap; justify-content: center; }
+        .dot { width: 14px; height: 14px; border-radius: 50%; background: rgba(255,255,255,0.28); }
+        .dot.ok  { background: #34c759; }
+        .dot.bad { background: #ff3b30; }
+        .dot.cur { background: white; animation: pulse 1s ease infinite; }
+        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+        /* Question card */
+        .badge {
+            display: inline-block;
+            background: #667eea;
+            color: white;
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 4px 11px;
+            border-radius: 20px;
+            margin-bottom: 10px;
+            letter-spacing: 0.4px;
+        }
+        .q-prompt { color: #8e8e93; font-size: 0.88rem; margin-bottom: 6px; }
+        .q-text {
+            font-size: 1.9rem;
+            font-weight: 800;
+            color: #1c1c1e;
+            margin-bottom: 22px;
+            word-break: break-word;
+            line-height: 1.2;
+        }
+
+        /* Feedback banner */
+        .feedback {
+            border-radius: 10px;
+            padding: 11px 14px;
+            font-weight: 600;
+            font-size: 0.95rem;
+            margin-bottom: 14px;
+            display: none;
+        }
+        .feedback.ok  { display: block; background: #d1f5d8; color: #1a5c2a; }
+        .feedback.bad { display: block; background: #fde8e8; color: #7b1e1e; }
+
+        /* Input */
+        .input-ans {
+            width: 100%;
+            padding: 14px 16px;
+            border: 2px solid #e5e5ea;
+            border-radius: 14px;
+            font-size: 1.05rem;
+            outline: none;
+            transition: border-color 0.2s;
+            margin-bottom: 10px;
+            background: white;
+        }
+        .input-ans:focus  { border-color: #667eea; }
+        .input-ans.ok     { border-color: #34c759; background: #d1f5d8; }
+        .input-ans.bad    { border-color: #ff3b30; background: #fde8e8; }
+
+        /* Result */
+        .big-score { font-size: 5.5rem; font-weight: 900; color: white; line-height: 1; text-align: center; }
+        .score-sub { color: rgba(255,255,255,0.8); text-align: center; font-size: 1.1rem; margin: 6px 0 22px; }
+
+        .email-sent {
+            background: #d1f5d8;
+            border-radius: 14px;
+            padding: 14px 18px;
+            color: #1a5c2a;
+            font-size: 0.9rem;
+            font-weight: 600;
+            text-align: center;
+            margin-bottom: 14px;
+            width: 100%;
+            display: none;
+        }
+
+        /* Start screen card body */
+        .info-row { color: #555; font-size: 0.92rem; text-align: center; margin-bottom: 22px; line-height: 1.6; }
+        .date-pill {
+            background: rgba(255,255,255,0.22);
+            color: white;
+            padding: 7px 18px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+        .word-count { color: rgba(255,255,255,0.75); font-size: 0.85rem; margin-bottom: 20px; }
+
+        /* Loading */
+        .spinner {
+            width: 46px; height: 46px;
+            border: 4px solid rgba(255,255,255,0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 0.75s linear infinite;
+            margin: 36px auto;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .loading-msg { color: white; text-align: center; font-size: 1rem; }
+
+        /* Error */
+        .err-icon { font-size: 2.8rem; text-align: center; margin-bottom: 10px; }
+        .err-msg  { color: #ff3b30; font-size: 0.9rem; text-align: center; margin-bottom: 18px; }
+    </style>
+</head>
+<body>
+
+<!-- ① 로딩 -->
+<div id="s-loading" class="screen active">
+    <h1>영단어 게임</h1>
+    <div class="spinner"></div>
+    <p class="loading-msg">오늘의 단어를 불러오는 중...</p>
+</div>
+
+<!-- ② 오류 -->
+<div id="s-error" class="screen">
+    <div class="card">
+        <div class="err-icon">⚠️</div>
+        <h2 style="text-align:center;margin:0 0 8px">불러오기 실패</h2>
+        <p class="err-msg" id="err-msg">단어를 불러오지 못했습니다.</p>
+        <button class="btn btn-primary" onclick="init()">다시 시도</button>
+    </div>
+</div>
+
+<!-- ③ 시작 -->
+<div id="s-start" class="screen">
+    <h1>영단어 게임</h1>
+    <div class="date-pill" id="date-pill">📅 오늘</div>
+    <div class="word-count" id="word-count"></div>
+    <div class="card">
+        <p class="info-row">
+            10개 단어를 모두 풀면<br>
+            <strong>muggle104@gmail.com</strong>으로<br>
+            완료 메일이 발송됩니다 ✉️
+        </p>
+        <button class="btn btn-primary" onclick="startGame()">게임 시작 🚀</button>
+    </div>
+</div>
+
+<!-- ④ 게임 -->
+<div id="s-game" class="screen">
+    <div class="progress-wrap">
+        <div class="progress-meta">
+            <span id="pg-label">1 / 10</span>
+            <span id="pg-score">점수: 0</span>
+        </div>
+        <div class="progress-bg">
+            <div class="progress-fill" id="pg-bar" style="width:10%"></div>
+        </div>
+    </div>
+
+    <div class="streak" id="streak"></div>
+
+    <div class="card">
+        <span class="badge" id="type-badge">4지선다</span>
+        <p class="q-prompt" id="q-prompt">이 단어의 뜻은?</p>
+        <div class="q-text" id="q-text">apple</div>
+
+        <div class="feedback" id="feedback"></div>
+
+        <div id="opts"></div>
+        <div id="inp-wrap" style="display:none">
+            <input type="text" class="input-ans" id="inp"
+                   placeholder="답을 입력하세요"
+                   autocomplete="off" autocorrect="off"
+                   autocapitalize="off" spellcheck="false">
+            <button class="btn btn-primary" id="inp-btn" onclick="submitInput()">확인 ✓</button>
+        </div>
+    </div>
+</div>
+
+<!-- ⑤ 결과 -->
+<div id="s-result" class="screen">
+    <h1>완료! 🎉</h1>
+    <div class="big-score" id="r-score">10</div>
+    <p class="score-sub" id="r-sub">10점 / 10점</p>
+    <div class="email-sent" id="email-sent">
+        ✅ muggle104@gmail.com 으로<br>완료 메일을 보냈어요!
+    </div>
+    <div class="card" style="width:100%">
+        <button class="btn btn-primary" onclick="startGame()">다시 풀기 🔄</button>
+    </div>
+</div>
+
+<script>
+// ============================================================
+// ★ Google Apps Script 배포 URL을 여기에 입력하세요 ★
+// ============================================================
+const SCRIPT_URL = 'YOUR_GOOGLE_APPS_SCRIPT_URL_HERE';
+const EMAIL = 'muggle104@gmail.com';
+// ============================================================
+
+let allWords = [], gameWords = [], questions = [];
+let idx = 0, score = 0, results = [], today = '';
+
+function todayStr() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+async function init() {
+    show('s-loading');
+    today = todayStr();
+    try {
+        const res = await fetch(`${SCRIPT_URL}?action=getWords&date=${today}`);
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+        if (!data.words?.length) throw new Error(`${today} 날짜의 단어가 없습니다.\nGoogle Sheets에 시트를 추가해주세요.`);
+        allWords = data.words;
+        document.getElementById('date-pill').textContent = `📅 ${today}`;
+        document.getElementById('word-count').textContent = `총 ${allWords.length}개 단어 준비완료`;
+        show('s-start');
+    } catch(e) {
+        document.getElementById('err-msg').textContent = e.message;
+        show('s-error');
+    }
+}
+
+function startGame() {
+    const shuffled = [...allWords].sort(() => Math.random() - 0.5);
+    gameWords = shuffled.slice(0, Math.min(10, shuffled.length));
+    idx = 0; score = 0; results = [];
+    questions = gameWords.map(w => makeQ(w, allWords));
+    document.getElementById('email-sent').style.display = 'none';
+    show('s-game');
+    renderQ();
+}
+
+function makeQ(w, pool) {
+    const dir  = Math.random() < 0.5 ? 'en_ko' : 'ko_en';
+    const type = Math.random() < 0.5 ? 'multi' : 'input';
+    const q      = dir === 'en_ko' ? w.word    : w.meaning;
+    const ans    = dir === 'en_ko' ? w.meaning : w.word;
+    const prompt = dir === 'en_ko' ? '이 단어의 뜻은?' : '한국어에 해당하는 영어 단어는?';
+
+    let opts = null;
+    if (type === 'multi') {
+        const others = pool.filter(x => x.word !== w.word).sort(() => Math.random()-0.5).slice(0,3);
+        const wrongs = others.map(x => dir === 'en_ko' ? x.meaning : x.word);
+        opts = [...wrongs, ans].sort(() => Math.random()-0.5);
+    }
+    return { q, ans, prompt, type, opts };
+}
+
+function renderQ() {
+    const qObj = questions[idx];
+    const total = gameWords.length;
+
+    document.getElementById('pg-label').textContent = `${idx+1} / ${total}`;
+    document.getElementById('pg-score').textContent = `점수: ${score}`;
+    document.getElementById('pg-bar').style.width = `${((idx+1)/total)*100}%`;
+    document.getElementById('type-badge').textContent = qObj.type === 'multi' ? '4지선다' : '직접 입력';
+    document.getElementById('q-prompt').textContent = qObj.prompt;
+    document.getElementById('q-text').textContent = qObj.q;
+
+    const fb = document.getElementById('feedback');
+    fb.className = 'feedback';
+    fb.textContent = '';
+
+    const opts = document.getElementById('opts');
+    const inp  = document.getElementById('inp-wrap');
+
+    if (qObj.type === 'multi') {
+        opts.style.display = 'block';
+        inp.style.display  = 'none';
+        opts.innerHTML = '';
+        qObj.opts.forEach((opt, i) => {
+            const b = document.createElement('button');
+            b.className = 'btn btn-option';
+            b.textContent = `${'①②③④'[i]} ${opt}`;
+            b.onclick = () => checkMulti(opt, b);
+            opts.appendChild(b);
+        });
+    } else {
+        opts.style.display = 'none';
+        inp.style.display  = 'block';
+        const el = document.getElementById('inp');
+        el.value = '';
+        el.className = 'input-ans';
+        el.disabled = false;
+        document.getElementById('inp-btn').disabled = false;
+        setTimeout(() => el.focus(), 300);
+    }
+    drawDots();
+}
+
+function checkMulti(sel, btn) {
+    const qObj = questions[idx];
+    document.querySelectorAll('#opts .btn-option').forEach(b => b.onclick = null);
+    const ok = sel === qObj.ans;
+    btn.classList.add(ok ? 'correct' : 'wrong');
+    if (!ok) {
+        document.querySelectorAll('#opts .btn-option').forEach(b => {
+            if (b.textContent.slice(2) === qObj.ans) b.classList.add('reveal');
+        });
+    }
+    if (ok) score++;
+    results.push(ok);
+    setFeedback(ok, qObj.ans);
+    setTimeout(next, 1400);
+}
+
+function submitInput() {
+    const el  = document.getElementById('inp');
+    const qObj = questions[idx];
+    const user = el.value.trim().toLowerCase();
+    if (!user) return;
+    el.disabled = true;
+    document.getElementById('inp-btn').disabled = true;
+    const ok = user === qObj.ans.trim().toLowerCase();
+    el.classList.add(ok ? 'ok' : 'bad');
+    if (ok) score++;
+    results.push(ok);
+    setFeedback(ok, qObj.ans);
+    setTimeout(next, 1400);
+}
+
+function setFeedback(ok, ans) {
+    const fb = document.getElementById('feedback');
+    fb.textContent = ok ? '정답! 🎉' : `오답 — 정답: ${ans}`;
+    fb.className = `feedback ${ok ? 'ok' : 'bad'}`;
+    drawDots();
+}
+
+function next() {
+    idx++;
+    if (idx >= gameWords.length) endGame();
+    else renderQ();
+}
+
+function drawDots() {
+    const c = document.getElementById('streak');
+    c.innerHTML = '';
+    for (let i = 0; i < gameWords.length; i++) {
+        const d = document.createElement('div');
+        d.className = 'dot';
+        if (i < results.length) d.classList.add(results[i] ? 'ok' : 'bad');
+        else if (i === idx) d.classList.add('cur');
+        c.appendChild(d);
+    }
+}
+
+async function endGame() {
+    document.getElementById('r-score').textContent = score;
+    document.getElementById('r-sub').textContent = `${score}점 / ${gameWords.length}점`;
+    show('s-result');
+    try {
+        const url = `${SCRIPT_URL}?action=sendEmail&email=${encodeURIComponent(EMAIL)}&date=${today}&score=${score}&total=${gameWords.length}`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data.success) document.getElementById('email-sent').style.display = 'block';
+    } catch(e) {
+        console.error('메일 발송 오류:', e);
+    }
+}
+
+function show(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+}
+
+document.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+        const btn = document.getElementById('inp-btn');
+        if (btn && !btn.disabled && document.getElementById('inp-wrap').style.display !== 'none') {
+            submitInput();
+        }
+    }
+});
+
+init();
+</script>
+</body>
+</html>
